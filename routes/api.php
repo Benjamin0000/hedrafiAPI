@@ -13,3 +13,8 @@ Route::post('/finalize-nft', [NFTController::class, 'finalizeMint']); //temporar
 
 Route::get('/my-nfts/{account}', [NFTController::class, 'myNFTs']);
 Route::post('/list-nft', [NFTController::class, 'listNFT']);
+
+Route::get('/listings', [NFTController::class, 'listings']);
+Route::get('/nft/{id}', [NFTController::class, 'nft']);
+
+Route::get('/finalize-buy', [NFTController::class, 'finalizeBuy']); 

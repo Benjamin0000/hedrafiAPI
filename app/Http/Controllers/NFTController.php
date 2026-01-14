@@ -99,6 +99,32 @@ class NFTController extends Controller
 
     }
 
+    public function finalizeBuy(Request $request)
+    {
+        $id = $request->id;
+        $buyer = $request->buyer;
+
+        $nft = Nft::find($id);
+        if($nft){
+            $listing = $nft->current_listing(); 
+            $listing->active = 0; 
+            $listing->save(); 
+
+            $nft->status = "sold";
+            $nft->owner = $buyer;
+            $nft->save();
+
+            return response()->json([
+                'success' => true
+            ]);
+        }
+       
+        return response()->json([
+            'error' => true 
+        ]); 
+
+    }
+
 
     public function myNFTs($account)
     {
@@ -124,4 +150,38 @@ class NFTController extends Controller
         return $Listing; 
     }
 
+    public function listings()
+    {
+        $nfts = Nft::where('status', 'listed')->get()->toArray();
+        return response()->json($nfts);
+    }
+
+    public function nft($id)
+    {
+        $nft = Nft::with('listings')->findOrFail($id);
+
+        $attributes = [];
+
+        if ($nft->metadata_url) {
+            try {
+                $metadataUrl = ipfsToHttp($nft->metadata_url);
+
+                $response = Http::timeout(10)->get($metadataUrl);
+
+                if ($response->successful()) {
+                    $metadata = $response->json();
+                    $attributes = $metadata['attributes'] ?? [];
+                }
+            } catch (\Exception $e) {
+                // fail silently – never break NFT page because of IPFS outage
+            }
+        }
+
+        return response()->json([
+            ...$nft->toArray(),
+            'attributes' => $attributes,
+            'price' => optional($nft->listings)->price,
+            'is_listed' => optional($nft->listings)->active ?? false,
+        ]);
+    }
 }

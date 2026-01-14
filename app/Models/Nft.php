@@ -17,17 +17,28 @@ class Nft extends Model
         'metadata_url',
         'attributes',
         'royalty_bp',
-        // 'mint_tx_hash',
-        // 'is_listed',
     ];
+
+    protected $appends = ['price'];
 
     protected $casts = [
         'attributes' => 'array',
     ];
 
+    public function getPriceAttribute()
+    {
+        $listing = Listing::where('nft_id', $this->id)->where('active', 1)->first();
+        return $listing ? $listing->price : null;
+    }
+
     public function listings()
     {
         return $this->hasOne(Listing::class);
+    }
+
+    public function current_listing()
+    {
+        return Listing::where('nft_id', $this->id)->where('active', 1)->first();
     }
 
     public function offers()
