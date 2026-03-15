@@ -7,9 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 class Listing extends Model
 {
     protected $fillable = [
-        'nft_id',
+        'token',
         'seller',
         'price',
+        'serialNumber',
         'active',
         'list_tx_hash',
     ];

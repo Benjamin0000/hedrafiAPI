@@ -13,15 +13,15 @@ return new class extends Migration
     {
         Schema::create('listings', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('nft_id')->constrained()->cascadeOnDelete();
-            $table->string('seller');
-            $table->decimal('price', 65, 8);
-            $table->boolean('active')->default(true);
-            $table->string('list_tx_hash')->nullable();
+            $table->string('collection_address');
+            $table->integer('serial_number');
+            $table->string('seller_address');
+            $table->unsignedBigInteger('price');
+            $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
     }
-
+    
     /**
      * Reverse the migrations.
      */

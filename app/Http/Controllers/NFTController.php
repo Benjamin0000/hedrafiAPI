@@ -1,16 +1,14 @@
 <?php
 namespace App\Http\Controllers;
-
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache; 
 use App\Models\Nft;
 use App\Models\Listing;
 
 
-
 class NFTController extends Controller
 {
-    
     public function mint(Request $request)
     {
 
@@ -39,8 +37,8 @@ class NFTController extends Controller
             "name" => $request->input('name'),
             "description" => $request->input('description'),
             "image" => $imageUrl,
-            "external_url" => $request->input('external_link'),
-            "royalty" => $request->input('royalty') . '%',
+            // "external_url" => $request->input('external_link'),
+            // "royalty" => $request->input('royalty') . '%',
             "attributes" => collect($attributes)->map(function ($attr) {
                 return [
                     "trait_type" => $attr['trait_type'],
@@ -56,21 +54,21 @@ class NFTController extends Controller
         $metadataUrl = "ipfs://$metaHash";
 
         // Save DB
-        $nft = Nft::create([
-            'name' => $request->name,
-            'description' => $request->description,
-            'image_url' => $imageUrl,
-            'metadata_url' => $metadataUrl,
-            'owner' => $request->owner,
-            'creator' => $request->owner,
-            'attributes' => $attributes,
-            'token_address' => env('NFT_TOKEN'),
-            'royalty_bp' => $request->royalty ?? 0,
-        ]);
+        // $nft = Nft::create([
+        //     'name' => $request->name,
+        //     'description' => $request->description,
+        //     'image_url' => $imageUrl,
+        //     'metadata_url' => $metadataUrl,
+        //     'owner' => $request->owner,
+        //     'creator' => $request->owner,
+        //     'attributes' => $attributes,
+        //     'token_address' => env('NFT_TOKEN'),
+        //     'royalty_bp' => $request->royalty ?? 0,
+        // ]);
 
         return response()->json([
             'metadata_url' => $metadataUrl,
-            'nft' => $nft
+            // 'nft' => $nft
         ]);
     }
 
@@ -104,15 +102,15 @@ class NFTController extends Controller
         $id = $request->id;
         $buyer = $request->buyer;
 
-        $nft = Nft::find($id);
+        // $nft = Nft::find($id);
         if($nft){
             $listing = $nft->current_listing(); 
             $listing->active = 0; 
             $listing->save(); 
 
-            $nft->status = "sold";
-            $nft->owner = $buyer;
-            $nft->save();
+            // $nft->status = "sold";
+            // $nft->owner = $buyer;
+            // $nft->save();
 
             return response()->json([
                 'success' => true
@@ -134,26 +132,73 @@ class NFTController extends Controller
 
     public function listNFT(Request $request)
     {
-        $id = $request->token_id;
+        $token = $request->token;
         $Listing = Listing::create([
-            'nft_id' => $id,
+            'token' => $token, 
             'seller' => $request->seller,
             'price' => $request->price,
+            'serialNumber' => $request->serialNumber
         ]);
 
-        $nft = Nft::find($id);
-        if($nft){
-            $nft->status = "listed"; 
-            $nft->save(); 
-        }
+        // $nft = Nft::find($id);
+        // if($nft){
+        //     $nft->status = "listed"; 
+        //     $nft->save(); 
+        // }
 
         return $Listing; 
     }
 
     public function listings()
     {
-        $nfts = Nft::where('status', 'listed')->get()->toArray();
-        return response()->json($nfts);
+        $listings = Listing::where('active', true)->get();
+        $formattedNfts = [];
+
+        foreach ($listings as $item) {
+            // Step 1: Get Metadata CID from Mirror Node
+            $mirrorUrl = "https://mainnet.mirrornode.hedera.com/api/v1/tokens/{$item->token}/nfts/{$item->serialNumber}";
+            
+            // Cache this for 24h since metadata rarely changes
+            $nftBaseData = Cache::remember("nft_base_{$item->token}_{$item->serialNumber}", 86400, function() use ($mirrorUrl) {
+                $res = Http::get($mirrorUrl);
+                return $res->successful() ? $res->json() : null;
+            });
+
+            if (!$nftBaseData) continue;
+
+            // Step 2: Decode CID and Fetch JSON from IPFS
+            $metadataUri = base64_decode($nftBaseData['metadata']);
+            $gatewayUrl = str_replace('ipfs://', 'https://ipfs.io/ipfs/', $metadataUri);
+
+            $metadataJson = Cache::remember("nft_json_" . md5($gatewayUrl), 86400, function() use ($gatewayUrl) {
+                $res = Http::get($gatewayUrl);
+                return $res->successful() ? $res->json() : null;
+            });
+
+            if ($metadataJson) {
+                $formattedNfts[] = [
+                    'id' => $item->id,
+                    'token_id' => $item->token,
+                    'serial_number' => (int)$item->serialNumber,
+                    'price' => $item->price,
+                    'seller' => $item->seller,
+                    // These come from the actual JSON file
+                    'name' => $metadataJson['name'] ?? "Unknown Artifact",
+                    'image_url' => $metadataJson['image'] ?? ($metadataJson['image_url'] ?? ''),
+                    'description' => $metadataJson['description'] ?? '',
+                ];
+            }
+        }
+
+        return response()->json($formattedNfts);
+    }
+
+    public function nftListing($tokenId, $serialNumber)
+    {
+        return Listing::where([
+            ['token', $tokenId],
+            ['serialNumber', $serialNumber]
+        ])->first();
     }
 
     public function nft($id)

@@ -13,17 +13,10 @@ return new class extends Migration
     {
         Schema::create('nfts', function (Blueprint $table) {
             $table->id();
-            $table->string('token_address');
-            $table->bigInteger('serial_number')->nullable();
-            $table->string('name');
-            $table->text('description')->nullable();
-            $table->string('image_url');
-            $table->string('metadata_url');
-            $table->string('owner');
-            $table->string('creator');
-            $table->integer('royalty_bp')->default(0);
-            $table->json('attributes');
-            $table->enum('status', ['none','minted','listed','sold'])->default('none');
+            $table->string('collection_address')->index();
+            $table->integer('serial_number')->index();
+            $table->string('owner_address')->index();
+            $table->unique(['collection_address', 'serial_number']);
             $table->timestamps();
         });
     }

@@ -16,5 +16,8 @@ Route::post('/list-nft', [NFTController::class, 'listNFT']);
 
 Route::get('/listings', [NFTController::class, 'listings']);
 Route::get('/nft/{id}', [NFTController::class, 'nft']);
+Route::get('/nft-listing/{tokenId}/{serialNumber}', [NFTController::class, 'nftListing']);
+
+
 
 Route::get('/finalize-buy', [NFTController::class, 'finalizeBuy']); 
